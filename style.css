@@ -1,0 +1,1251 @@
+/*
+ * =============================================================================
+ * TREASURE HUNT — Blue Depths Theme
+ * =============================================================================
+ *
+ * Color palette (all defined as CSS custom properties so they're easy to tweak):
+ *
+ *   --bg-deep      Very dark navy — the ocean floor backdrop
+ *   --bg-mid       Slightly lighter navy — card/panel backgrounds
+ *   --bg-cell      Default empty cell color
+ *   --accent       Bright cyan — primary interactive color
+ *   --accent-dim   Muted cyan — secondary / hover states
+ *   --gold         Amber / gold — treasure highlights
+ *   --text-main    Off-white with a blue tint
+ *   --text-muted   Dimmer text for labels
+ *   --wall-bg      Very dark slate — wall cells
+ *   --exit-glow    Teal glow for the exit cell beacon
+ *   --danger       Crimson — loss state accent
+ *
+ * Animation classes (toggled by game.js):
+ *   .shake          Board wobble when hitting a wall
+ *   .collected      Treasure cell flash when picked up
+ *   .player-bounce  One-off player land animation after a move
+ * =============================================================================
+ */
+
+/* --------------------------------------------------------------------------
+   1. CSS Custom Properties
+   -------------------------------------------------------------------------- */
+:root {
+  /* Color palette */
+  --bg-deep:    #07101e;
+  --bg-mid:     #0d1b2e;
+  --bg-panel:   #0f2039;
+  --bg-cell:    #122a46;
+  --bg-cell-hover: #1b3d5f;
+  --wall-bg:    #0a1520;
+  --accent:     #00d4ff;
+  --accent-dim: #0096b8;
+  --accent-soft:#003d52;
+  --gold:       #ffd84d;
+  --gold-dim:   #9e8020;
+  --exit-glow:  #00ffcc;
+  --danger:     #ff4a6e;
+  --text-main:  #d8eeff;
+  --text-muted: #6b9ab8;
+  --border:     #1e4a6e;
+  --shadow:     rgba(0, 212, 255, 0.15);
+
+  /* Sizing */
+  --cell-size:  78px;
+  --gap:        5px;
+  --radius:     10px;
+
+  /* Timing */
+  --move-dur:   0.22s;
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-snap:   cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+
+/* --------------------------------------------------------------------------
+   2. Reset & Base
+   -------------------------------------------------------------------------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;         /* each screen fills the viewport */
+}
+
+body {
+  font-family: 'Exo 2', 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  /* Subtle star-field noise effect via radial-gradient dots */
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(0,80,140,0.18) 0%, transparent 60%),
+    radial-gradient(circle at 80% 70%, rgba(0,60,120,0.12) 0%, transparent 50%);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. Screen management — only the .active screen is visible
+   -------------------------------------------------------------------------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  overflow-y: auto;
+}
+
+.screen.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+
+/* ==========================================================================
+   4. TITLE SCREEN
+   ========================================================================== */
+#title-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Animated ocean-depth background */
+.title-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Rising bubble particles — created by JS, animated here */
+@keyframes bubbleRise {
+  0%   { transform: translateY(0) scale(1);    opacity: 0.6; }
+  50%  { opacity: 0.9; }
+  100% { transform: translateY(-110vh) scale(1.4); opacity: 0; }
+}
+
+.bubble {
+  position: absolute;
+  bottom: -40px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  background: radial-gradient(circle at 35% 35%,
+    rgba(0, 212, 255, 0.25),
+    rgba(0, 212, 255, 0.05));
+  animation: bubbleRise linear infinite;
+}
+
+/* Faint light-ray shafts coming from above */
+@keyframes rayPulse {
+  0%, 100% { opacity: 0.04; }
+  50%       { opacity: 0.09; }
+}
+
+.light-ray {
+  position: absolute;
+  top: -10%;
+  width: 2px;
+  height: 120%;
+  background: linear-gradient(to bottom, var(--accent), transparent);
+  transform-origin: top center;
+  animation: rayPulse 4s ease-in-out infinite;
+}
+
+/* Title content wrapper */
+.title-content {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 20px;
+  max-width: 820px;
+  width: 100%;
+}
+
+/* Gentle gem bob — no spinning, just a small up/down float */
+@keyframes gemBob {
+  0%, 100% { transform: translateY(0);    }
+  50%       { transform: translateY(-6px); }
+}
+
+.title-icon {
+  font-size: 4rem;
+  display: inline-block;
+  animation: gemBob 3s ease-in-out infinite;
+  margin-bottom: 8px;
+}
+
+/* Game title — static, no pulsing glow */
+.game-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.title-top {
+  font-family: 'Orbitron', monospace;
+  font-weight: 900;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  color: var(--accent);
+  letter-spacing: 0.25em;
+}
+
+.title-bottom {
+  font-family: 'Orbitron', monospace;
+  font-weight: 400;
+  font-size: clamp(1rem, 3vw, 1.8rem);
+  color: var(--text-muted);
+  letter-spacing: 0.5em;
+  margin-top: -4px;
+}
+
+.title-subtitle {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  margin-top: 10px;
+  margin-bottom: 36px;
+}
+
+/* Level select section */
+.level-select { margin-bottom: 28px; }
+
+.section-heading {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.9rem;
+  letter-spacing: 0.15em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+/* Three level cards in a row */
+.level-cards {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Individual level card */
+@keyframes cardFloat {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-6px); }
+}
+
+.level-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  width: 210px;
+  cursor: pointer;
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+}
+
+/* Shimmer line across the top of the card */
+.level-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.level-card:hover {
+  border-color: var(--accent-dim);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  transform: translateY(-3px);
+}
+
+.level-card:hover::before { opacity: 1; }
+
+.card-number {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.75rem;
+  color: var(--accent-dim);
+  letter-spacing: 0.15em;
+  margin-bottom: 4px;
+}
+
+.card-name {
+  font-family: 'Orbitron', monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.card-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.card-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-tag {
+  font-size: 0.72rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-dim);
+  border-radius: 4px;
+  padding: 2px 8px;
+  letter-spacing: 0.05em;
+}
+
+/* Controls legend row at the bottom of the title screen */
+.controls-legend {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 12px;
+}
+
+
+/* ==========================================================================
+   5. GAME SCREEN
+   ========================================================================== */
+#game-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Top header bar */
+.game-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--bg-mid);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.header-center {
+  flex: 1;
+  text-align: center;
+}
+
+.level-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 1rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+
+.level-story {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  font-style: italic;
+}
+
+/* Back and Restart header buttons */
+.btn-back, .btn-restart {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  flex-shrink: 0;
+}
+
+.btn-back:hover, .btn-restart:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Two-column game layout */
+.game-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  gap: 0;
+}
+
+/* ---- Board area ---- */
+.board-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  min-width: 0;
+}
+
+/* ---- Compass: direction labels around the board ---- */
+
+/* Outer flex column: N label / middle row / S label */
+.board-compass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Middle row: W label / board / E label */
+.compass-middle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Shared label style */
+.compass-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.6;
+  user-select: none;
+  opacity: 0.75;
+}
+
+/* Side labels are a fixed width so the board stays centred */
+.compass-west,
+.compass-east {
+  width: 38px;
+}
+
+/* <kbd> chip styling — looks like a keyboard key */
+kbd {
+  display: inline-block;
+  background: var(--bg-cell);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: monospace;
+  font-size: 0.7rem;
+  color: var(--accent);
+  line-height: 1.4;
+}
+
+/*
+ * board-wrapper: positions player + canvas as absolute siblings to .board.
+ * Size is set by JS based on the grid dimensions.
+ */
+.board-wrapper {
+  position: relative;
+  display: inline-block; /* shrink-wraps to .board size */
+}
+
+/*
+ * The board grid.
+ * --cols and --rows are CSS variables set by JS; the grid auto-sizes.
+ */
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), var(--cell-size));
+  grid-template-rows:    repeat(var(--rows, 3), var(--cell-size));
+  gap: var(--gap);
+  position: relative; /* stacking context for child decorations */
+  z-index: 1;
+}
+
+/* Individual board cell */
+.cell {
+  width: var(--cell-size);
+  height: var(--cell-size);
+  border-radius: 8px;
+  background: var(--bg-cell);
+  border: 1px solid rgba(30, 74, 110, 0.5);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  overflow: hidden;
+}
+
+/* Subtle inner glow on empty cells when hovered */
+.cell:not(.cell-wall):not(.cell-collected)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%),
+    rgba(0,212,255,0.08), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+/* ---- Wall cells — solid, dark, no entry ---- */
+.cell-wall {
+  background: var(--wall-bg);
+  border-color: #0d1f30;
+  box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+  /* Cross-hatch pattern to reinforce "blocked" feel */
+  background-image:
+    repeating-linear-gradient(45deg,
+      transparent, transparent 6px,
+      rgba(0,0,0,0.3) 6px, rgba(0,0,0,0.3) 7px),
+    repeating-linear-gradient(-45deg,
+      transparent, transparent 6px,
+      rgba(0,0,0,0.3) 6px, rgba(0,0,0,0.3) 7px);
+}
+
+/* ---- Visited cells — subtle green tint + small bush in the corner ---- */
+.cell-visited:not(.cell-wall):not(.cell-exit) {
+  background: linear-gradient(135deg, #0a1e0d 0%, var(--bg-cell) 70%);
+  border-color: rgba(60, 120, 60, 0.35);
+}
+
+/* Bush marker rendered as a CSS pseudo-element so it never overlaps other content */
+.cell-visited:not(.cell-wall):not(.cell-exit)::after {
+  content: '🌿';
+  position: absolute;
+  bottom: 3px;
+  right: 4px;
+  font-size: 0.7rem;
+  opacity: 0.55;
+  pointer-events: none;
+  line-height: 1;
+}
+
+/* When a visited cell is also the collected state, keep the flash but still show the bush */
+.cell-visited.cell-collected::after { opacity: 0.4; }
+
+/* ---- Treasure cells — pulsing gold glow ---- */
+@keyframes treasurePulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(255,216,77,0.4), inset 0 0 12px rgba(255,216,77,0.1);
+    border-color: rgba(255,216,77,0.4);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(255,216,77,0.7), 0 0 48px rgba(255,216,77,0.3),
+                inset 0 0 20px rgba(255,216,77,0.15);
+    border-color: rgba(255,216,77,0.7);
+  }
+}
+
+.cell-treasure {
+  background: radial-gradient(circle at center, #1a2e08 0%, var(--bg-cell) 100%);
+  animation: treasurePulse 2s ease-in-out infinite;
+}
+
+/* ---- Exit cell — calm teal border, no heavy glow ---- */
+@keyframes exitBorder {
+  0%, 100% { border-color: rgba(0,255,204,0.35); }
+  50%       { border-color: rgba(0,255,204,0.65); }
+}
+
+.cell-exit {
+  background: radial-gradient(circle at center, #002e22 0%, var(--bg-cell) 100%);
+  animation: exitBorder 2.5s ease-in-out infinite;
+}
+
+.cell-exit .exit-icon {
+  display: inline-block;
+}
+
+/* ---- Start cell indicator ---- */
+.cell-start {
+  border-color: rgba(0,212,255,0.3);
+  background: radial-gradient(circle at center, #001a2e 0%, var(--bg-cell) 100%);
+}
+
+/* ---- Collected treasure: flash then fade to normal ---- */
+@keyframes collectFlash {
+  0%   { background: rgba(255,216,77,0.6); box-shadow: 0 0 40px rgba(255,216,77,0.9); }
+  40%  { background: rgba(255,216,77,0.3); }
+  100% { background: var(--bg-cell);       box-shadow: none; border-color: var(--border); }
+}
+
+.cell-collected {
+  animation: collectFlash 0.8s ease-out forwards;
+  /* Remove the treasure pulse mid-collect */
+  animation-iteration-count: 1;
+}
+
+/* ---- Board shake when player hits a wall ---- */
+@keyframes boardShake {
+  0%   { transform: translate(0, 0); }
+  15%  { transform: translate(-5px, 2px); }
+  30%  { transform: translate(5px, -2px); }
+  45%  { transform: translate(-4px, 1px); }
+  60%  { transform: translate(4px, -1px); }
+  75%  { transform: translate(-2px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.board.shake {
+  animation: boardShake 0.35s ease-out;
+}
+
+
+/* ---- Player element ---- */
+.player {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cell-size);
+  height: var(--cell-size);
+  /*
+   * CSS transform positions the player at the right grid cell.
+   * --player-x and --player-y are updated by JS on every move.
+   * The transition creates the smooth slide animation.
+   */
+  transform: translate(
+    calc(var(--player-x, 0) * (var(--cell-size) + var(--gap))),
+    calc(var(--player-y, 0) * (var(--cell-size) + var(--gap)))
+  );
+  transition: transform var(--move-dur) var(--ease-bounce);
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Inner circle with the compass icon */
+.player-inner {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #1af0ff, #0088aa);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 0 0 2px rgba(0,212,255,0.4),
+    inset 0 1px 0 rgba(255,255,255,0.2);
+  z-index: 2;
+}
+
+.player-icon { font-size: 1.5rem; line-height: 1; }
+
+/* Subtle static outline — no pulsing ring */
+.player-glow {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,212,255,0.25);
+  z-index: 1;
+}
+
+/* Cast shadow below player */
+.player-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  height: 8px;
+  background: rgba(0,0,0,0.5);
+  border-radius: 50%;
+  filter: blur(4px);
+  z-index: 0;
+}
+
+/* One-shot bounce animation after each successful move */
+@keyframes playerBounce {
+  0%   { transform: scale(1) translateY(0); }
+  30%  { transform: scale(1.18, 0.85) translateY(4px); }
+  55%  { transform: scale(0.9, 1.1) translateY(-6px); }
+  75%  { transform: scale(1.05, 0.95) translateY(2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.player.bounce .player-inner {
+  animation: playerBounce 0.35s ease-out;
+}
+
+/* ---- Particle canvas overlay ---- */
+#particle-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Key hint row below the board */
+.key-hint {
+  margin-top: 10px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-align: center;
+  opacity: 0.6;
+}
+
+
+/* ---- Sidebar ---- */
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 14px 0;
+  overflow-y: auto;
+}
+
+/* Generic panel card */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+
+.panel-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Stats panel */
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(30,74,110,0.3);
+  font-size: 0.88rem;
+}
+.stat-row:last-of-type { border-bottom: none; }
+
+.stat-label { color: var(--text-muted); }
+
+.stat-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 1rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Gold color for score */
+.stat-value.gold { color: var(--gold); }
+
+/* Flicker animation when moves are critically low */
+@keyframes movesFlicker {
+  0%, 100% { color: var(--danger); }
+  50%       { color: rgba(255,74,110,0.3); }
+}
+
+.stat-value.danger { animation: movesFlicker 0.6s ease-in-out infinite; }
+
+/* Treasure progress icons strip */
+.treasure-progress {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.treasure-gem {
+  font-size: 1.3rem;
+  opacity: 0.3;
+  transition: opacity 0.3s, filter 0.3s, transform 0.3s;
+  display: inline-block;
+}
+
+.treasure-gem.found {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px var(--gold));
+}
+
+/* Pop animation when a gem is collected */
+@keyframes gemPop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.5); }
+  70%  { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+.treasure-gem.popping { animation: gemPop 0.4s var(--ease-bounce); }
+
+/* Controls D-Pad */
+.controls-panel { flex-shrink: 0; }
+
+.dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dpad-middle-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dpad-center {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-dim);
+  font-size: 0.9rem;
+  opacity: 0.5;
+}
+
+.dpad-btn {
+  width: 44px;
+  height: 44px;
+  background: var(--bg-cell);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+  user-select: none;
+}
+
+.dpad-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-dim);
+}
+
+.dpad-btn:active, .dpad-btn.pressed {
+  transform: scale(0.9);
+  background: var(--accent-dim);
+  color: #fff;
+}
+
+/* Hint panel */
+.hint-text {
+  min-height: 60px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+
+.hint-placeholder { font-style: italic; opacity: 0.6; }
+
+/* Each hint entry slides in */
+@keyframes hintSlideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.hint-entry {
+  animation: hintSlideIn 0.35s ease-out;
+  padding: 8px 10px;
+  background: rgba(0,212,255,0.06);
+  border-left: 2px solid var(--accent-dim);
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  color: var(--text-main);
+}
+
+.hint-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-hint {
+  flex: 1;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, var(--accent-soft), #001e30);
+  border: 1px solid var(--accent-dim);
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 0.05em;
+  transition: background 0.2s, box-shadow 0.2s, color 0.2s;
+}
+
+.btn-hint:hover {
+  background: var(--accent-soft);
+  box-shadow: 0 0 14px rgba(0,212,255,0.3);
+  color: #fff;
+}
+
+.btn-hint:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.hint-counter {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hint-exhausted {
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--gold-dim);
+  font-style: italic;
+}
+
+/* Legend panel */
+.legend-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.legend-swatch {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.swatch-player   { background: radial-gradient(circle, #0088aa, #004466); }
+.swatch-treasure { background: radial-gradient(circle, #1a1a00, #0d0d00); border: 1px solid var(--gold-dim); }
+.swatch-exit     { background: radial-gradient(circle, #002e22, #001a14); border: 1px solid var(--exit-glow); }
+.swatch-wall     { background: var(--wall-bg); border: 1px solid #0d1f30; }
+
+
+/* ==========================================================================
+   6. MODALS
+   ========================================================================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 16, 30, 0.85);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  transition: opacity 0.3s;
+}
+
+.modal-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Slide + fade in */
+@keyframes modalAppear {
+  from { opacity: 0; transform: translateY(20px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 36px 40px;
+  max-width: 400px;
+  width: 90%;
+  text-align: center;
+  position: relative;
+  animation: modalAppear 0.4s var(--ease-bounce) forwards;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+/* Win modal */
+.win-modal {
+  border-color: var(--accent-dim);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+/* Loss modal — danger tint */
+.loss-modal { border-color: var(--danger); }
+
+/* Rotating trophy icon */
+@keyframes trophySpin {
+  0%   { transform: rotate(-10deg) scale(1); }
+  25%  { transform: rotate(10deg) scale(1.1); }
+  50%  { transform: rotate(-6deg) scale(1); }
+  75%  { transform: rotate(6deg) scale(1.05); }
+  100% { transform: rotate(-10deg) scale(1); }
+}
+
+.win-trophy, .loss-icon {
+  font-size: 3.5rem;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.win-trophy { animation: trophySpin 2.5s ease-in-out infinite; }
+
+.modal-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 1.4rem;
+  margin-bottom: 8px;
+}
+
+.win-modal  .modal-title { color: var(--accent); }
+.loss-modal .modal-title { color: var(--danger); }
+
+.modal-subtitle {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+/* Result stats row */
+.result-stats {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding: 14px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.result-stat-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 1.4rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.result-stat-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Modal button row */
+.modal-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-primary {
+  padding: 12px 24px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+  color: #000;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-radius: 8px;
+  transition: box-shadow 0.2s, transform 0.1s;
+}
+
+.btn-primary:hover {
+  box-shadow: 0 0 24px rgba(0,212,255,0.6);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active { transform: translateY(1px); }
+
+.btn-secondary {
+  padding: 10px 24px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  border-radius: 8px;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent-dim);
+  color: var(--text-main);
+}
+
+
+/* ==========================================================================
+   7. TOAST NOTIFICATION
+   ========================================================================== */
+@keyframes toastIn {
+  from { transform: translateX(-50%) translateY(12px); opacity: 0; }
+  to   { transform: translateX(-50%) translateY(0);    opacity: 1; }
+}
+
+.toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 0.84rem;
+  color: var(--text-main);
+  z-index: 200;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+}
+
+.toast.show {
+  animation: toastIn 0.25s ease-out forwards;
+  opacity: 1;
+}
+
+/* Toast colour variants */
+.toast.wall  { border-color: var(--danger); color: var(--danger); }
+.toast.ok    { border-color: var(--accent); }
+.toast.gold  { border-color: var(--gold);   color: var(--gold);   }
+
+
+/* ==========================================================================
+   8. Utility helpers
+   ========================================================================== */
+.hidden { display: none !important; }
+
+/* Screen-reader only */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+
+/* ==========================================================================
+   9. Scrollbar styling (webkit) — keep the sidebar scrollbar on-theme
+   ========================================================================== */
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-track { background: transparent; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+
+/* ==========================================================================
+   10. Leaderboard — inside the win modal
+   ========================================================================== */
+
+.leaderboard-section {
+  margin: 1.2rem 0 0.5rem;
+  text-align: left;
+}
+
+.leaderboard-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.leaderboard-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.leaderboard-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  color: var(--text-secondary);
+}
+
+.leaderboard-table tr.lb-first td {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.lb-score { color: var(--accent) !important; font-weight: 600; }
+.lb-loading, .lb-empty { text-align: center; color: var(--text-muted); font-style: italic; padding: 10px; }
+
+
+/* ==========================================================================
+   11. API / SQLite status badge (game header)
+   ========================================================================== */
+
+.api-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  background: var(--bg-cell);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3px 10px;
+  cursor: default;
+  user-select: none;
+}
+
+.api-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #555;          /* grey while checking */
+  flex-shrink: 0;
+  transition: background 0.4s;
+}
+
+/* Connected = green pulse */
+.api-status.connected .api-dot {
+  background: #3ddc84;
+  box-shadow: 0 0 6px #3ddc84;
+  animation: dotPulse 2s ease-in-out infinite;
+}
+
+/* Offline = red, no pulse */
+.api-status.offline .api-dot {
+  background: #e05555;
+}
+
+@keyframes dotPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Treasure Hunt — Blue Depths</title>
+  <link rel="stylesheet" href="style.css">
+  <!--
+    Google Fonts: Orbitron for sci-fi headings, Exo 2 for clean body text.
+    Falls back to system monospace / sans if no internet connection.
+  -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ============================================================
+       TITLE SCREEN — shown on first load and when returning to menu
+       ============================================================ -->
+  <div id="title-screen" class="screen active">
+
+    <!-- Animated bubble background layer -->
+    <div class="title-bg" aria-hidden="true">
+      <div class="bubbles" id="bubbles"></div>
+      <div class="light-rays" id="light-rays"></div>
+    </div>
+
+    <div class="title-content">
+      <!-- Animated gem icon -->
+      <div class="title-icon" id="title-gem">💎</div>
+
+      <!-- Main title with staggered letter animation -->
+      <h1 class="game-title">
+        <span class="title-top">TREASURE</span>
+        <span class="title-bottom">HUNT</span>
+      </h1>
+      <p class="title-subtitle">Navigate the depths. Collect the relics. Escape.</p>
+
+      <!-- Level selection cards — populated by JS -->
+      <div class="level-select">
+        <h2 class="section-heading">Choose Your Expedition</h2>
+        <div class="level-cards" id="level-cards">
+          <!-- Level card divs are injected here by game.js -->
+        </div>
+      </div>
+
+      <!-- Bottom control hint -->
+      <div class="controls-legend">
+        <span>⌨️ Arrow Keys / WASD to move</span>
+        <span>🖱️ Or use the on-screen D-Pad</span>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       GAME SCREEN — the main gameplay view
+       ============================================================ -->
+  <div id="game-screen" class="screen">
+
+    <!-- Top bar: navigation + level name -->
+    <header class="game-header">
+      <button class="btn-back" id="btn-back" title="Back to level select">← Menu</button>
+      <div class="header-center">
+        <div class="level-title" id="level-title">Level 1: The Cave</div>
+        <div class="level-story" id="level-story"></div>
+      </div>
+      <!-- API / SQLite status indicator — updated by JS on startup -->
+      <div class="api-status" id="api-status" title="SQLite score server status">
+        <span class="api-dot"></span>
+        <span class="api-label">checking…</span>
+      </div>
+      <!-- Restart current level shortcut -->
+      <button class="btn-restart" id="btn-restart" title="Restart level">↺ Restart</button>
+    </header>
+
+    <!-- Two-column layout: board on left, sidebar on right -->
+    <div class="game-layout">
+
+      <!-- ---- LEFT: Board area ---- -->
+      <div class="board-area">
+
+        <!-- Direction compass labels surrounding the board -->
+        <div class="board-compass">
+
+          <!-- North label (top) -->
+          <div class="compass-label compass-north">↑ North &nbsp;<kbd>W</kbd></div>
+
+          <div class="compass-middle-row">
+
+            <!-- West label (left) -->
+            <div class="compass-label compass-west"><kbd>A</kbd><br>←<br>West</div>
+
+            <div class="board-wrapper" id="board-wrapper">
+
+          <!--
+            The board grid.
+            CSS custom properties --cols and --rows are set by JS so the
+            grid auto-sizes to whatever level is loaded.
+          -->
+          <div class="board" id="board">
+            <!-- Cell <div>s are injected here by game.js buildBoard() -->
+          </div>
+
+          <!--
+            The player element is NOT inside the grid.
+            It sits as an absolute sibling and slides to any cell
+            by updating CSS vars --player-x and --player-y.
+            The CSS transition handles the smooth animation.
+          -->
+          <div class="player" id="player">
+            <div class="player-inner">
+              <span class="player-icon">🧭</span>
+            </div>
+            <div class="player-glow"></div>
+            <div class="player-shadow"></div>
+          </div>
+
+          <!--
+            Particle canvas: fullscreen overlay on the board wrapper.
+            The JS particle system draws treasure sparkles, wall-hit dust,
+            and win-celebration fireworks here.
+          -->
+          <canvas id="particle-canvas"></canvas>
+            </div><!-- /.board-wrapper -->
+
+            <!-- East label (right) -->
+            <div class="compass-label compass-east">East<br>→<br><kbd>D</kbd></div>
+
+          </div><!-- /.compass-middle-row -->
+
+          <!-- South label (bottom) -->
+          <div class="compass-label compass-south">↓ South &nbsp;<kbd>S</kbd></div>
+
+        </div><!-- /.board-compass -->
+
+        <!-- Keyboard shortcut reminder shown below the board -->
+        <div class="key-hint">Arrow Keys or W A S D to move</div>
+      </div>
+
+
+      <!-- ---- RIGHT: Sidebar ---- -->
+      <aside class="sidebar">
+
+        <!-- Mission stats -->
+        <div class="panel stats-panel">
+          <h3 class="panel-title">📊 Mission Status</h3>
+          <div class="stat-row">
+            <span class="stat-label">Moves Left</span>
+            <span class="stat-value" id="moves-remaining">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Score</span>
+            <span class="stat-value gold" id="score">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Treasures</span>
+            <span class="stat-value" id="treasures-status">0 / 0</span>
+          </div>
+          <!--
+            Treasure progress icons: each treasure gets a gem icon.
+            Collected gems glow gold; uncollected are dim.
+          -->
+          <div class="treasure-progress" id="treasure-progress"></div>
+        </div>
+
+        <!-- D-Pad controls: for mouse / touch users -->
+        <div class="panel controls-panel">
+          <h3 class="panel-title">🎮 Controls</h3>
+          <div class="dpad" id="dpad">
+            <button class="dpad-btn dpad-north" data-dir="north" title="North (W / ↑)">▲</button>
+            <div class="dpad-middle-row">
+              <button class="dpad-btn dpad-west"  data-dir="west"  title="West  (A / ←)">◄</button>
+              <div class="dpad-center">✦</div>
+              <button class="dpad-btn dpad-east"  data-dir="east"  title="East  (D / →)">►</button>
+            </div>
+            <button class="dpad-btn dpad-south" data-dir="south" title="South (S / ↓)">▼</button>
+          </div>
+        </div>
+
+        <!-- Hint system panel -->
+        <div class="panel hint-panel" id="hint-panel">
+          <h3 class="panel-title">💡 Expedition Guide</h3>
+          <!--
+            Hint text area: starts empty.
+            JS fills this with progressive hints (vague → specific → solution).
+          -->
+          <div class="hint-text" id="hint-text">
+            <p class="hint-placeholder">Need help? Ask the guide for a hint.</p>
+          </div>
+          <div class="hint-footer">
+            <button class="btn-hint" id="btn-hint">Get a Hint</button>
+            <span class="hint-counter" id="hint-counter">3 hints left</span>
+          </div>
+          <!-- Warning shown when no hints remain -->
+          <div class="hint-exhausted hidden" id="hint-exhausted">
+            No more hints — you're on your own, explorer!
+          </div>
+        </div>
+
+        <!-- Visual legend -->
+        <div class="panel legend-panel">
+          <h3 class="panel-title">🗺️ Legend</h3>
+          <div class="legend-grid">
+            <div class="legend-item"><span class="legend-swatch swatch-player">🧭</span><span>You (start here)</span></div>
+            <div class="legend-item"><span class="legend-swatch swatch-treasure">💎</span><span>Treasure (collect all)</span></div>
+            <div class="legend-item"><span class="legend-swatch swatch-exit">⬡</span><span>Exit (escape last)</span></div>
+            <div class="legend-item"><span class="legend-swatch swatch-wall">▪</span><span>Wall (impassable)</span></div>
+          </div>
+        </div>
+
+      </aside>
+    </div><!-- /.game-layout -->
+  </div><!-- /#game-screen -->
+
+
+  <!-- ============================================================
+       WIN MODAL — shown when all treasures collected + exit reached
+       ============================================================ -->
+  <div class="modal-overlay hidden" id="win-modal">
+    <div class="modal win-modal" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <div class="win-trophy" aria-hidden="true">🏆</div>
+      <h2 class="modal-title" id="win-title">Mission Complete!</h2>
+      <p class="modal-subtitle" id="win-message">You escaped with all the treasure!</p>
+
+      <!-- Summary stats -->
+      <div class="result-stats">
+        <div class="result-stat">
+          <div class="result-stat-value" id="win-score">0</div>
+          <div class="result-stat-label">Score</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-value" id="win-moves-used">0</div>
+          <div class="result-stat-label">Moves Used</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-value" id="win-rating">★★★</div>
+          <div class="result-stat-label">Rating</div>
+        </div>
+      </div>
+
+      <!-- Top scores for this level (fetched from /api/scores/level/:id) -->
+      <div class="leaderboard-section" id="leaderboard-section">
+        <h3 class="leaderboard-title">🏅 Top Scores — This Level</h3>
+        <table class="leaderboard-table" id="leaderboard-table">
+          <thead>
+            <tr><th>#</th><th>Explorer</th><th>Score</th><th>Moves</th><th>★</th></tr>
+          </thead>
+          <tbody id="leaderboard-body">
+            <tr><td colspan="5" class="lb-loading">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn-primary" id="btn-next-level">Next Level →</button>
+        <button class="btn-secondary" id="btn-replay-win">Play Again</button>
+        <button class="btn-secondary" id="btn-menu-win">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       LOSS MODAL — shown when moves reach zero before winning
+       ============================================================ -->
+  <div class="modal-overlay hidden" id="loss-modal">
+    <div class="modal loss-modal" role="dialog" aria-modal="true" aria-labelledby="loss-title">
+      <div class="loss-icon" aria-hidden="true">💀</div>
+      <h2 class="modal-title" id="loss-title">Out of Moves!</h2>
+      <p class="modal-subtitle" id="loss-message">Your torch flickered out before you could escape.</p>
+
+      <!-- Summary stats -->
+      <div class="result-stats">
+        <div class="result-stat">
+          <div class="result-stat-value" id="loss-score">0</div>
+          <div class="result-stat-label">Score</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-value" id="loss-treasures">0 / 0</div>
+          <div class="result-stat-label">Treasures</div>
+        </div>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn-primary"   id="btn-retry">↺ Try Again</button>
+        <button class="btn-secondary" id="btn-hint-retry">💡 Get a Hint</button>
+        <button class="btn-secondary" id="btn-menu-loss">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       TOAST — brief feedback messages (wall hit, invalid move, etc.)
+       ============================================================ -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
+  <!--
+    game-local.js is the single-file standalone version.
+    It works when you open index.html directly (file://) OR through a server.
+    No build step needed — just open the file or run: npm run dev
+  -->
+  <script src="game-local.js"></script>
+</body>
+</html>

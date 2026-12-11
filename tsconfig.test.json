@@ -1,0 +1,12 @@
+{
+  /* Test-specific TypeScript config.
+     Extends the main config but adds Node type declarations for node:test and node:assert.
+     The test files run in Node (not the browser) so we include the "node" types here
+     rather than polluting the main browser config with Node globals. */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2022"]
+  },
+  "include": ["src/types.ts", "src/rules.ts", "src/rules.test.ts"]
+}
