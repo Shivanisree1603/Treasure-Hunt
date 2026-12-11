@@ -1,6 +1,6 @@
 # P5 evidence index
 
-**Learner ID:** ______   **Revision at submission:** ______   **Date:** ______
+**Learner ID:** ______   **Revision at submission:**______ **Date:** 11/12/2026
 
 Label every supplied or offline trace as analysis; it cannot replace runtime evidence.
 
