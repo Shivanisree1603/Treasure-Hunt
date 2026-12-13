@@ -85,12 +85,11 @@ export interface MoveAction {
   direction?: string | null;
 }
 
-/** The rule result: accepted flag, resulting state, rejection reason, newly collected gems. */
+/** The rule result: accepted flag, resulting state, rejection reason. */
 export interface MoveResult {
-  accepted:       boolean;
-  reason:         Reason | null;
-  state:          GameState;
-  newlyCollected: Treasure[];
+  accepted: boolean;
+  reason:   Reason | null;
+  state:    GameState;
 }
 
 /** Body for POST /api/sessions/:id/actions */
@@ -101,10 +100,9 @@ export interface ActionRequest {
 
 /** Response from POST /api/sessions/:id/actions */
 export interface ActionResponse {
-  accepted:         boolean;
-  reason:           Reason | null;
-  state:            GameState;
-  newlyCollected:   Treasure[];   // treasures just picked up in this move
+  accepted: boolean;
+  reason:   Reason | null;
+  state:    GameState;
 }
 
 /** Response from GET /api/sessions/:id */

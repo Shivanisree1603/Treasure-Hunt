@@ -8,5 +8,5 @@
     "types": ["node"],
     "lib": ["ES2022"]
   },
-  "include": ["src/types.ts", "src/rules.ts", "src/rules.test.ts"]
+  "include": ["src/types.ts", "src/rules.ts", "src/rules.test.ts", "src/rules.fixture.test.ts"]
 }

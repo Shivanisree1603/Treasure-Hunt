@@ -57,7 +57,7 @@ function copy(state: GameState): GameState {
 
 /** Wraps a rejected outcome — always returns an unchanged copy of the state. */
 function reject(state: GameState, reason: Reason): MoveResult {
-  return { accepted: false, reason, state: copy(state), newlyCollected: [] };
+  return { accepted: false, reason, state: copy(state) };
 }
 
 /**
@@ -94,12 +94,10 @@ export function evaluate(board: Board, state: GameState, action: MoveAction | nu
   next.movesRemaining -= 1;
 
   // Collect any uncollected treasure on the new cell
-  const newlyCollected = [];
   for (const t of board.treasures) {
     if (t.x === nx && t.y === ny && !next.collected.includes(t.id)) {
       next.collected.push(t.id);
       next.score += t.value;
-      newlyCollected.push(t);
     }
   }
 
@@ -111,5 +109,5 @@ export function evaluate(board: Board, state: GameState, action: MoveAction | nu
     next.status = "lost";
   }
 
-  return { accepted: true, reason: null, state: next, newlyCollected };
+  return { accepted: true, reason: null, state: next };
 }
