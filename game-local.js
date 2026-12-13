@@ -261,6 +261,7 @@ const dom = {
   winModal:       $("win-modal"),
   lossModal:      $("loss-modal"),
   apiStatus:      $("api-status"),
+  playerName:     $("player-name"),
   winScore:       $("win-score"),
   winMovesUsed:   $("win-moves-used"),
   winRating:      $("win-rating"),
@@ -904,7 +905,11 @@ function showWinModal() {
 
   // Save score to SQLite via the Node server, then load leaderboard.
   // Falls back silently when running without the server (file:// or npx serve).
+  // Read explorer name from the title screen input (trim whitespace, fall back to "Explorer")
+  const playerName = (dom.playerName?.value || "").trim() || "Explorer";
+
   saveScoreAndLoadLeaderboard({
+    playerName,
     levelId:    board.id,
     levelName:  board.name,
     score:      state.score,
@@ -919,7 +924,7 @@ function showWinModal() {
  * and renders them in the leaderboard table inside the win modal.
  * All errors are silently swallowed so a missing server never breaks the UI.
  */
-async function saveScoreAndLoadLeaderboard({ levelId, levelName, score, movesUsed, movesTotal, rating }) {
+async function saveScoreAndLoadLeaderboard({ playerName, levelId, levelName, score, movesUsed, movesTotal, rating }) {
   const tbody = document.getElementById("leaderboard-body");
 
   // 1. Save the score
@@ -927,7 +932,7 @@ async function saveScoreAndLoadLeaderboard({ levelId, levelName, score, movesUse
     await fetch("/api/scores", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ levelId, levelName, score, movesUsed, movesTotal, rating }),
+      body: JSON.stringify({ playerName, levelId, levelName, score, movesUsed, movesTotal, rating }),
     });
   } catch (_) {
     // Server not running — that's fine, skip the leaderboard

@@ -1249,3 +1249,45 @@ kbd {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.4; }
 }
+
+
+/* ==========================================================================
+   12. Explorer name entry (title screen)
+   ========================================================================== */
+
+.name-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 1rem 0 0.5rem;
+}
+
+.name-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.name-input {
+  background: var(--bg-cell);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-family: 'Exo 2', sans-serif;
+  font-size: 1rem;
+  padding: 8px 16px;
+  text-align: center;
+  width: 220px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.name-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0, 188, 212, 0.15);
+}
+
+.name-input::placeholder { color: var(--text-muted); }
