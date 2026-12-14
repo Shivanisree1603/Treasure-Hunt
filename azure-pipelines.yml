@@ -1,0 +1,67 @@
+trigger:
+  branches:
+    include:
+      - Treasure-Hunt-Game
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  NODE_VERSION: '22'
+  IMAGE_NAME: 'treasure-hunt'
+
+stages:
+
+# ── Stage 1: Build & Test ────────────────────────────────────────────────────
+- stage: BuildAndTest
+  displayName: 'Build & Test'
+  jobs:
+  - job: Build
+    displayName: 'Install, compile TypeScript, run tests'
+    steps:
+
+    - task: NodeTool@0
+      inputs:
+        versionSpec: $(NODE_VERSION)
+      displayName: 'Use Node.js $(NODE_VERSION)'
+
+    - script: npm ci
+      displayName: 'npm ci — install dependencies'
+
+    - script: npm run build
+      displayName: 'tsc — compile TypeScript'
+
+    - script: npm test
+      displayName: 'npm test — unit tests'
+
+    - script: npm run fixtures
+      displayName: 'npm run fixtures — fixture contract tests'
+
+    - task: PublishTestResults@2
+      condition: always()
+      inputs:
+        testResultsFormat: 'JUnit'
+        testResultsFiles: '**/test-results*.xml'
+        mergeTestResults: true
+        failTaskOnFailedTests: false
+      displayName: 'Publish test results (if any)'
+
+# ── Stage 2: Docker Build ────────────────────────────────────────────────────
+- stage: DockerBuild
+  displayName: 'Docker Build'
+  dependsOn: BuildAndTest
+  condition: succeeded()
+  jobs:
+  - job: Docker
+    displayName: 'Build Docker image'
+    steps:
+
+    - task: Docker@2
+      displayName: 'Build image'
+      inputs:
+        command: build
+        dockerfile: Dockerfile
+        repository: $(IMAGE_NAME)
+        tags: |
+          $(Build.BuildId)
+          latest

@@ -27,8 +27,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // 1. Database setup
 // ---------------------------------------------------------------------------
 
-// Opens (or creates) scores.db in the same folder as this file
-const db = new Database(join(__dirname, "scores.db"));
+// DB path: use DB_PATH env var (set by Docker) or fall back to local scores.db
+const dbPath = process.env.DB_PATH || join(__dirname, "scores.db");
+const db = new Database(dbPath);
 
 // Migrate existing DB: if scores table exists but lacks the UNIQUE constraint,
 // rebuild it so the upsert works correctly.
