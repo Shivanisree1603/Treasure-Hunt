@@ -111,6 +111,20 @@ app.get("/api/scores/level/:levelId", (req, res) => {
 });
 
 
+// ---- GET /api/names/check?name=Shivani  — is this name already taken? ----
+// Returns { taken: true/false }
+// The UI uses this to enforce unique explorer names before the game starts.
+const checkName = db.prepare(
+  "SELECT 1 FROM scores WHERE LOWER(player_name) = LOWER(?) LIMIT 1"
+);
+app.get("/api/names/check", (req, res) => {
+  const name = (req.query.name || "").trim();
+  if (!name) return res.status(400).json({ error: "name is required" });
+  const row = checkName.get(name);
+  res.json({ taken: !!row, name });
+});
+
+
 // ---------------------------------------------------------------------------
 // 3. Start
 // ---------------------------------------------------------------------------

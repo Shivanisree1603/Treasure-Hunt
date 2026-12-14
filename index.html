@@ -35,18 +35,23 @@
       </h1>
       <p class="title-subtitle">Navigate the depths. Collect the relics. Escape.</p>
 
-      <!-- Explorer name — saved to SQLite with every score -->
+      <!-- Explorer name — required + unique before levels unlock -->
       <div class="name-entry">
         <label class="name-label" for="player-name">🧭 Your Explorer Name</label>
-        <input
-          type="text"
-          id="player-name"
-          class="name-input"
-          maxlength="20"
-          placeholder="Enter your name…"
-          autocomplete="off"
-          spellcheck="false"
-        />
+        <div class="name-input-row">
+          <input
+            type="text"
+            id="player-name"
+            class="name-input"
+            maxlength="20"
+            placeholder="Enter a unique name…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="btn-confirm-name" id="btn-confirm-name">Confirm →</button>
+        </div>
+        <!-- Status shown below the input: idle / checking / taken / confirmed -->
+        <div class="name-status" id="name-status"></div>
       </div>
 
       <!-- Level selection cards — populated by JS -->

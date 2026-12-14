@@ -1291,3 +1291,51 @@ kbd {
 }
 
 .name-input::placeholder { color: var(--text-muted); }
+
+
+/* ==========================================================================
+   13. Name entry — confirm button + status message + locked level cards
+   ========================================================================== */
+
+.name-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-confirm-name {
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  color: #000;
+  cursor: pointer;
+  font-family: 'Orbitron', monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 8px 14px;
+  transition: opacity 0.2s, transform 0.1s;
+  white-space: nowrap;
+}
+.btn-confirm-name:hover  { opacity: 0.85; }
+.btn-confirm-name:active { transform: scale(0.96); }
+.btn-confirm-name:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Status line under the input */
+.name-status {
+  font-size: 0.75rem;
+  min-height: 1.1em;
+  transition: color 0.2s;
+}
+.name-status.checking { color: var(--text-muted); }
+.name-status.taken    { color: #e05555; }
+.name-status.ok       { color: #3ddc84; }
+.name-status.empty    { color: #e05555; }
+
+/* Level cards locked until name confirmed */
+.level-cards.locked {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(60%);
+  user-select: none;
+}

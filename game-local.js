@@ -262,6 +262,9 @@ const dom = {
   lossModal:      $("loss-modal"),
   apiStatus:      $("api-status"),
   playerName:     $("player-name"),
+  btnConfirmName: $("btn-confirm-name"),
+  nameStatus:     $("name-status"),
+  levelCards:     $("level-cards"),
   winScore:       $("win-score"),
   winMovesUsed:   $("win-moves-used"),
   winRating:      $("win-rating"),
@@ -1077,6 +1080,82 @@ window.addEventListener("resize", resizeCanvas);
    ============================================================================ */
 
 /**
+ * Name validation flow:
+ *  1. Level cards start locked (class "locked") — player cannot choose a level.
+ *  2. Player types a name and clicks "Confirm →".
+ *  3. We hit GET /api/names/check?name=... on the server.
+ *     • Name taken  → show red "Name already taken" message, stay locked.
+ *     • Name free   → show green "Ready to explore!", unlock level cards.
+ *     • Server down → still unlock (name saved as-is, no uniqueness check possible).
+ *  4. If the player edits the name after confirming, the cards lock again.
+ */
+function setupNameEntry() {
+  const input   = dom.playerName;
+  const btn     = dom.btnConfirmName;
+  const status  = dom.nameStatus;
+  const cards   = dom.levelCards;
+
+  if (!input || !btn || !cards) return;  // elements not in DOM
+
+  // Start locked
+  cards.classList.add("locked");
+
+  // Re-lock if the player edits the name after confirming
+  input.addEventListener("input", () => {
+    cards.classList.add("locked");
+    status.className = "name-status";
+    status.textContent = "";
+  });
+
+  // Allow pressing Enter in the name box to trigger confirm
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") btn.click();
+  });
+
+  btn.addEventListener("click", async () => {
+    const name = input.value.trim();
+
+    // Empty name
+    if (!name) {
+      status.className = "name-status empty";
+      status.textContent = "⚠ Please enter a name before playing.";
+      return;
+    }
+
+    // Show checking state
+    btn.disabled = true;
+    status.className = "name-status checking";
+    status.textContent = "Checking…";
+
+    try {
+      const res  = await fetch(`/api/names/check?name=${encodeURIComponent(name)}`,
+                               { signal: AbortSignal.timeout(2000) });
+      const data = await res.json();
+
+      if (data.taken) {
+        // Name already in the leaderboard — ask them to pick another
+        status.className = "name-status taken";
+        status.textContent = `✗ "${name}" is already taken — choose a different name.`;
+        input.focus();
+        input.select();
+      } else {
+        // Unique name — unlock the level cards
+        status.className = "name-status ok";
+        status.textContent = `✓ Welcome, ${name}! Choose your expedition below.`;
+        cards.classList.remove("locked");
+      }
+    } catch (_) {
+      // Server not running — allow play anyway, name will be saved when server is up
+      status.className = "name-status ok";
+      status.textContent = `✓ ${name} — server offline, scores won't be saved.`;
+      cards.classList.remove("locked");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+/**
  * Checks whether the Node score server is reachable by hitting GET /api/scores.
  * Updates the small status badge in the game header:
  *   • Green pulse + "API + SQLite ✓"  → server is running and DB is live
@@ -1112,6 +1191,7 @@ function init() {
   buildTitleBackground();   // animated background bubbles + rays
   buildLevelCards();        // inject level cards into title screen
   showScreen("title-screen");
+  setupNameEntry();         // lock level cards until a unique name is confirmed
   checkApiStatus();         // probe the Node/SQLite backend and update the status badge
   console.log("[TreasureHunt] Ready — choose an expedition to begin!");
 }
