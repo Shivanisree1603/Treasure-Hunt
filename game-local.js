@@ -1002,6 +1002,10 @@ function showLossModal() {
 
 /** Keyboard handler — Arrow Keys and WASD. */
 document.addEventListener("keydown", e => {
+  // Don't intercept keys while the user is typing in any input or textarea
+  if (document.activeElement?.tagName === "INPUT" ||
+      document.activeElement?.tagName === "TEXTAREA") return;
+
   const dirMap = {
     ArrowUp:   "north", KeyW: "north",
     ArrowDown: "south", KeyS: "south",
