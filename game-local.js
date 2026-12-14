@@ -1112,40 +1112,19 @@ function setupNameEntry() {
     if (e.key === "Enter") btn.click();
   });
 
-  btn.addEventListener("click", async () => {
+  btn.addEventListener("click", () => {
     const name = input.value.trim();
 
-    // Empty name
     if (!name) {
       status.className = "name-status empty";
-      status.textContent = "⚠ Please enter a name before playing.";
+      status.textContent = "⚠ Please enter your name before playing.";
       return;
     }
 
-    // Show checking state
-    btn.disabled = true;
-    status.className = "name-status checking";
-    status.textContent = "Checking…";
-
-    try {
-      const res  = await fetch(`/api/names/check?name=${encodeURIComponent(name)}`,
-                               { signal: AbortSignal.timeout(2000) });
-      const data = await res.json();
-
-      // Whether new or returning, the name is valid — unlock the cards
-      status.className = "name-status ok";
-      status.textContent = data.taken
-        ? `✓ Welcome back, ${name}! Ready for another run?`
-        : `✓ Welcome, ${name}! Choose your expedition below.`;
-      cards.classList.remove("locked");
-    } catch (_) {
-      // Server not running — allow play anyway, name will be saved when server is up
-      status.className = "name-status ok";
-      status.textContent = `✓ ${name} — server offline, scores won't be saved.`;
-      cards.classList.remove("locked");
-    } finally {
-      btn.disabled = false;
-    }
+    // Name provided — unlock immediately, no server check needed
+    status.className = "name-status ok";
+    status.textContent = `✓ Welcome, ${name}! Choose your expedition below.`;
+    cards.classList.remove("locked");
   });
 }
 

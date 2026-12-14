@@ -130,11 +130,29 @@ app.get("/api/names/check", (req, res) => {
 // ---------------------------------------------------------------------------
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log("");
   console.log("  🎮  Treasure Hunt is running!");
   console.log(`  👉  Open http://localhost:${PORT} in your browser`);
   console.log("  📦  Scores saved to scores.db");
   console.log("  Press Ctrl+C to stop.");
   console.log("");
+});
+
+// If port 3000 is already in use (e.g. old npx serve still running),
+// print a clear message telling the user exactly how to fix it.
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    console.error("");
+    console.error(`  ❌  Port ${PORT} is already in use by another process.`);
+    console.error("  To fix this, run the following command in your terminal:");
+    console.error("");
+    console.error(`       npx kill-port ${PORT}`);
+    console.error("");
+    console.error("  Then run  npm run dev  again.");
+    console.error("");
+    process.exit(1);
+  } else {
+    throw err;
+  }
 });
