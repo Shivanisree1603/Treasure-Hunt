@@ -1132,18 +1132,12 @@ function setupNameEntry() {
                                { signal: AbortSignal.timeout(2000) });
       const data = await res.json();
 
-      if (data.taken) {
-        // Name already in the leaderboard — ask them to pick another
-        status.className = "name-status taken";
-        status.textContent = `✗ "${name}" is already taken — choose a different name.`;
-        input.focus();
-        input.select();
-      } else {
-        // Unique name — unlock the level cards
-        status.className = "name-status ok";
-        status.textContent = `✓ Welcome, ${name}! Choose your expedition below.`;
-        cards.classList.remove("locked");
-      }
+      // Whether new or returning, the name is valid — unlock the cards
+      status.className = "name-status ok";
+      status.textContent = data.taken
+        ? `✓ Welcome back, ${name}! Ready for another run?`
+        : `✓ Welcome, ${name}! Choose your expedition below.`;
+      cards.classList.remove("locked");
     } catch (_) {
       // Server not running — allow play anyway, name will be saved when server is up
       status.className = "name-status ok";
