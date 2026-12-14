@@ -30,7 +30,42 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // Opens (or creates) scores.db in the same folder as this file
 const db = new Database(join(__dirname, "scores.db"));
 
-// Create the scores table if it doesn't exist yet
+// Migrate existing DB: if scores table exists but lacks the UNIQUE constraint,
+// rebuild it so the upsert works correctly.
+const tableInfo = db.prepare("PRAGMA table_info(scores)").all();
+if (tableInfo.length > 0) {
+  // Check if unique index already exists
+  const indexes = db.prepare("PRAGMA index_list(scores)").all();
+  const hasUnique = indexes.some(i => i.unique && i.name.includes("player"));
+  if (!hasUnique) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS scores_new (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        player_name TEXT    NOT NULL DEFAULT 'Explorer',
+        level_id    TEXT    NOT NULL,
+        level_name  TEXT    NOT NULL,
+        score       INTEGER NOT NULL,
+        moves_used  INTEGER NOT NULL,
+        moves_total INTEGER NOT NULL,
+        rating      TEXT    NOT NULL DEFAULT '★',
+        saved_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (player_name, level_id) ON CONFLICT IGNORE
+      );
+      -- Keep only the best score per player per level from old data
+      INSERT OR IGNORE INTO scores_new
+        (player_name, level_id, level_name, score, moves_used, moves_total, rating, saved_at)
+      SELECT player_name, level_id, level_name, MAX(score), moves_used, moves_total, rating, saved_at
+      FROM scores
+      GROUP BY LOWER(player_name), level_id;
+      DROP TABLE scores;
+      ALTER TABLE scores_new RENAME TO scores;
+    `);
+    console.log("  ✔  Database migrated — duplicate names merged.");
+  }
+}
+
+// Create the scores table if it doesn't exist yet.
+// UNIQUE constraint on (player_name, level_id) ensures one row per player per level.
 db.exec(`
   CREATE TABLE IF NOT EXISTS scores (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,14 +76,32 @@ db.exec(`
     moves_used  INTEGER NOT NULL,
     moves_total INTEGER NOT NULL,
     rating      TEXT    NOT NULL DEFAULT '★',
-    saved_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+    saved_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (player_name, level_id) ON CONFLICT IGNORE
   )
 `);
 
 // Prepared statements — created once, reused on every request
+
+// UPSERT: insert new row, or if same player+level already exists,
+// only overwrite if the new score is strictly better (higher score, or same score with fewer moves).
 const insertScore = db.prepare(`
-  INSERT INTO scores (player_name, level_id, level_name, score, moves_used, moves_total, rating)
-  VALUES (@playerName, @levelId, @levelName, @score, @movesUsed, @movesTotal, @rating)
+  INSERT INTO scores (player_name, level_id, level_name, score, moves_used, moves_total, rating, saved_at)
+  VALUES (@playerName, @levelId, @levelName, @score, @movesUsed, @movesTotal, @rating, datetime('now'))
+  ON CONFLICT (player_name, level_id) DO UPDATE SET
+    score      = CASE WHEN excluded.score > score
+                        OR (excluded.score = score AND excluded.moves_used < moves_used)
+                      THEN excluded.score ELSE score END,
+    moves_used = CASE WHEN excluded.score > score
+                        OR (excluded.score = score AND excluded.moves_used < moves_used)
+                      THEN excluded.moves_used ELSE moves_used END,
+    moves_total = excluded.moves_total,
+    rating     = CASE WHEN excluded.score > score
+                        OR (excluded.score = score AND excluded.moves_used < moves_used)
+                      THEN excluded.rating ELSE rating END,
+    saved_at   = CASE WHEN excluded.score > score
+                        OR (excluded.score = score AND excluded.moves_used < moves_used)
+                      THEN datetime('now') ELSE saved_at END
 `);
 
 const allScores = db.prepare(`
