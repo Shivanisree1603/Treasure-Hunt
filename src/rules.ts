@@ -62,7 +62,7 @@ function reject(state: GameState, reason: Reason): MoveResult {
 
 /**
  * Evaluates one move action against the board and current state.
- * Returns { accepted, reason, state, newlyCollected } — the same contract
+ * Returns { accepted, reason, state } — the same contract
  * as the C# Rules.EvaluateMove and the P4 TypeScript engine.
  */
 export function evaluate(board: Board, state: GameState, action: MoveAction | null): MoveResult {

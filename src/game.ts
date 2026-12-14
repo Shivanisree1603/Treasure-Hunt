@@ -690,6 +690,7 @@ async function handleMove(direction: Direction): Promise<void> {
   const action = { type: "move" as const, direction };
 
   // ---- Phase 1: Optimistic local evaluation ----
+  const collectedBefore = new Set(session.state.collected);
   const localResult = evaluate(session.board, session.state, action);
 
   if (!localResult.accepted) {
@@ -720,8 +721,11 @@ async function handleMove(direction: Direction): Promise<void> {
   movePlayer(session.state.position.x, session.state.position.y);
   triggerPlayerBounce();
 
-  // Show treasure collect animation (optimistic, matches local rules)
-  for (const t of localResult.newlyCollected) {
+  // Show treasure collect animation — diff collected IDs before vs after
+  const newlyCollected = session.board.treasures.filter(
+    t => localResult.state.collected.includes(t.id) && !collectedBefore.has(t.id)
+  );
+  for (const t of newlyCollected) {
     const { px, py } = cellCenter(t.x, t.y);
     spawnParticles(px, py, "treasure");
     popTreasureGem(t.id);
