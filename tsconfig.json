@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    /* -----------------------------------------------------------------------
+       Target: modern browsers (ES2022 supports top-level await, class fields)
+       Module: ES2022 so the browser can load dist/game.js as a native module
+    ----------------------------------------------------------------------- */
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+
+    /* Type safety */
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+
+    /* Output */
+    "rootDir": "src",
+    "outDir": "dist",
+    "noEmitOnError": true,
+    "sourceMap": true,
+
+    /* Allow erasable TypeScript syntax (types stripped at runtime, no transforms) */
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src"]
+}
