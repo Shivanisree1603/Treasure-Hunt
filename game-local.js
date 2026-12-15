@@ -27,6 +27,12 @@
 
 "use strict";
 
+// API base URL — uses Render backend when hosted on GitHub Pages,
+// falls back to the local Express server otherwise.
+const API_BASE = window.location.hostname.includes("github.io")
+  ? "https://treasure-hunt-api.onrender.com"
+  : "";
+
 /* ============================================================================
    SECTION 1 — LEVEL DATA
    ============================================================================
@@ -932,7 +938,7 @@ async function saveScoreAndLoadLeaderboard({ playerName, levelId, levelName, sco
 
   // 1. Save the score
   try {
-    await fetch("/api/scores", {
+    await fetch(`${API_BASE}/api/scores`, {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ playerName, levelId, levelName, score, movesUsed, movesTotal, rating }),
@@ -948,7 +954,7 @@ async function saveScoreAndLoadLeaderboard({ playerName, levelId, levelName, sco
 
   // 2. Fetch top scores for this level
   try {
-    const res  = await fetch(`/api/scores/level/${encodeURIComponent(levelId)}`);
+    const res  = await fetch(`${API_BASE}/api/scores/level/${encodeURIComponent(levelId)}`);
     const rows = await res.json();
 
     if (!tbody) return;
@@ -1147,7 +1153,7 @@ async function checkApiStatus() {
   if (!el || !label) return;
 
   try {
-    const res = await fetch("/api/scores", { signal: AbortSignal.timeout(2000) });
+    const res = await fetch(`${API_BASE}/api/scores`, { signal: AbortSignal.timeout(2000) });
     if (!res.ok) throw new Error("non-ok");
     const rows = await res.json();              // array from SQLite
     el.classList.add("connected");
